@@ -1,5 +1,6 @@
 import { readCookie } from "@/server/http/cookies"
-import { generateText, streamText } from "xsai"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { generateText, streamText, type ModelMessage } from "ai"
 import { buildPrompt } from "@/prompts"
 import { logger } from "@/utils/logger"
 import { checkRateLimit, recordVisit, incrementRateLimit } from "@/utils/rate-limiter"
@@ -345,86 +346,48 @@ async function generateAnalysisText(
   userContent: string,
   responseFormat: ReturnType<typeof buildResponseFormat>
 ): Promise<string> {
-  const requestConfig: any = {
-    model: apiConfig.model,
-    temperature: apiConfig.temperature
-  }
-
-  if (apiConfig.useStructuredOutput) {
-    requestConfig.response_format = responseFormat
-  }
-
-  const genOptions: any = {
-    apiKey: apiConfig.apiKey,
-    baseURL: apiConfig.baseUrl,
-    ...requestConfig,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userContent }
-    ]
-  }
-
-  if (apiConfig.useStreaming) {
-    const streamResult = streamText(genOptions)
-    const textChunks: string[] = []
-    const reader = streamResult.textStream.getReader()
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        textChunks.push(value)
-      }
-      return textChunks.join("")
-    } finally {
-      reader.releaseLock()
-    }
-  }
-
-  const { text } = await generateText(genOptions)
-  return String(text || "")
+  return generateAnalysisFromMessages(
+    apiConfig,
+    systemPrompt,
+    [{ role: "user", content: userContent }],
+    responseFormat
+  )
 }
 
 async function generateAnalysisFromMessages(
   apiConfig: LlmApiConfig,
-  messages: any[],
+  systemPrompt: string,
+  messages: ModelMessage[],
   responseFormat: ReturnType<typeof buildResponseFormat>
 ): Promise<string> {
-  const requestConfig: any = {
-    model: apiConfig.model,
-    temperature: apiConfig.temperature
-  }
-
-  if (apiConfig.useStructuredOutput) {
-    requestConfig.response_format = responseFormat
-  }
-
-  const genOptions: any = {
+  const provider = createOpenAICompatible({
+    name: "analysis",
     apiKey: apiConfig.apiKey,
-    baseURL: apiConfig.baseUrl,
-    ...requestConfig,
-    messages
+    baseURL: apiConfig.baseUrl
+  })
+  const genOptions = {
+    model: provider.chatModel(apiConfig.model),
+    temperature: apiConfig.temperature,
+    maxRetries: 0,
+    instructions: systemPrompt,
+    messages,
+    providerOptions: apiConfig.useStructuredOutput
+      ? { analysis: { response_format: responseFormat } }
+      : undefined
   }
 
   if (apiConfig.useStreaming) {
-    const streamResult = streamText(genOptions)
+    const result = streamText(genOptions)
     const textChunks: string[] = []
-    const reader = streamResult.textStream.getReader()
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        textChunks.push(value)
-      }
-      return textChunks.join("")
-    } finally {
-      reader.releaseLock()
+    for await (const part of result.stream) {
+      if (part.type === "error") throw part.error
+      if (part.type === "text-delta") textChunks.push(part.text)
     }
+    return textChunks.join("")
   }
 
   const { text } = await generateText(genOptions)
-  return String(text || "")
+  return text
 }
 
 async function withRetry<T>(
@@ -938,29 +901,19 @@ export const POST = withDatabase(async (request: Request, db: Db) => {
             throw new Error("Invalid file content: file does not appear to be a valid image")
           }
 
-          const bytes = new Uint8Array(arrayBuffer)
-          const chunkSize = 0x8000
-          let binary = ""
-          for (let i = 0; i < bytes.length; i += chunkSize) {
-            const chunk = bytes.subarray(i, i + chunkSize)
-            binary += String.fromCharCode(...chunk)
-          }
-          const base64 = btoa(binary)
-          const fileDataUrl = `data:${file.type};base64,${base64}`
-
           const responseFormat = buildResponseFormat()
           const progressMsg = JSON.stringify({ type: "progress", message: "正在分析中..." }) + "\n"
           controller.enqueue(encoder.encode(progressMsg))
 
           const generatedText = await generateAnalysisFromMessages(
             apiConfig,
+            systemPrompt,
             [
-              { role: "system", content: systemPrompt },
               {
                 role: "user",
                 content: [
                   { type: "text", text: "请分析此图片中的内容" },
-                  { type: "image_url", image_url: { url: fileDataUrl } }
+                  { type: "file", data: arrayBuffer, mediaType: detectedType.mime }
                 ]
               }
             ],

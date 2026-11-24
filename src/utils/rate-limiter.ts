@@ -242,10 +242,7 @@ export async function checkRateLimit(
     return { allowed: false, error: "Rate limit check failed" }
   }
 }
-export async function incrementRateLimit(
-  identifier: string | null,
-  sharedDb?: Db
-): Promise<void> {
+export async function incrementRateLimit(identifier: string | null, sharedDb?: Db): Promise<void> {
   if (!rateLimitConfig.enabled) {
     return
   }

@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode
-} from "react"
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { buildApiUrl } from "@/utils/api-url"
 
 interface AppConfig {
