@@ -16,6 +16,21 @@ import { extractAccessTokenFromRequest } from "@/utils/auth-request"
 import { getAuthCookieNames } from "@/utils/auth-session"
 import { ObjectId } from "mongodb"
 import { fileTypeFromBuffer } from "file-type"
+import { LinkifyIt } from "linkify-it"
+
+const links = new LinkifyIt({ urlAuth: true })
+
+function maskHttpUrls(message: string): string {
+  const parts = message.split(/(https?:\/\/)/i)
+  for (let i = 1; i < parts.length; i += 2) {
+    const scheme = parts[i]
+    const rest = parts[i + 1]
+    const link = links.matchAtStart(scheme + rest)
+    const end = link ? link.lastIndex - scheme.length : rest.search(/\s|$/)
+    parts[i + 1] = rest.slice(0, end).replace(/[\p{L}\p{M}\p{N}]+/gu, "****") + rest.slice(end)
+  }
+  return parts.join("")
+}
 
 interface LlmApiConfig {
   baseUrl: string
@@ -961,16 +976,13 @@ export const POST = withDatabase(async (request: Request, db: Db) => {
           data: parsedResult
         })}\n`
         controller.enqueue(encoder.encode(resultMsg))
-      } catch (error: any) {
-        logger.error("Error processing analysis request", {
-          error: error.message,
-          stack: error.stack,
-          name: error.name
-        })
+      } catch (error) {
+        logger.error("Error processing analysis request", error)
+        const message = typeof error === "string" ? error : error instanceof Error && error.message
         const errorMsg = `${JSON.stringify({
           type: "error",
           success: false,
-          error: error.message || "处理请求时出错"
+          error: maskHttpUrls(message || "处理请求时出错")
         })}\n`
         controller.enqueue(encoder.encode(errorMsg))
       } finally {

@@ -44,6 +44,7 @@
     "geist": "^1.9.2",
     "iconv-lite": "^0.7.3",
     "jose": "^6.2.18",
+    "linkify-it": "^6.1.0",
     "lucide-react": "^1.78.0",
     "mammoth": "^1.13.0",
     "mermaid": "^12.3.0",
