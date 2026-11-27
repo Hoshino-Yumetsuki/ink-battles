@@ -65,13 +65,13 @@ Mermaid 图表应该输出到 mermaid_diagrams 字段中，该字段是一个数
    - 禁止使用其他类型：不要使用 mindmap, gantt, sequenceDiagram, stateDiagram, classDiagram, erDiagram 等任何其他类型
 2. 图表代码必须是有效的 Mermaid 语法，必须以图表类型声明开头 (如 graph TD, flowchart LR 等)
 3. 使用分号 (;) 分隔每一行代码，不要使用换行符等转义字符
-4. 使用中文标签，确保可读性
+4. 使用中文标签，并用双引号包住标签文本；节点标识与左方括号之间不要加空格，如 A["标签"]
 5. 图标需要复杂详细，展示作品的结构、展示作品的逻辑，展示作品的细节，分析一定要详细，不能过于简略。
 
 Mermaid 代码示例 (使用分号分隔):
-graph TD;A ["A"] --> B ["B"];A --> C ["C"];B --> D ["D"]
+graph TD;A["A"] --> B["B"];A --> C["C"];B --> D["D"]
 
-flowchart LR;A ["A"] --> B ["B"];B --> C ["C"];C --> D ["D"]
+flowchart LR;A["A"] --> B["B"];B --> C["C"];C --> D["D"]
 
 你将从以下 15 个维度对作品进行评估
 
@@ -343,9 +343,9 @@ flowchart LR;A ["A"] --> B ["B"];B --> C ["C"];C --> D ["D"]
   "structural_analysis": ["段落 1", "段落 2", ...],
   "mermaid_diagrams": [
     {
-      "type": "图表类型",
-      "title": "图表标题",
-      "code": "Mermaid 代码（graph TD;A ["A"] --> B ["B"];A --> C ["C"];B --> D ["D"]）"
+      "type": "graph",
+      "title": "情节结构",
+      "code": "graph TD;A[\\"A\\"] --> B[\\"B\\"];A --> C[\\"C\\"];B --> D[\\"D\\"]"
     }
   ]
 }`
